@@ -1,0 +1,60 @@
+name: Build Windows Setup EXE
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-setup:
+    name: Build Windows Installer (Setup .exe)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install game dependencies
+        run: npm install
+
+      - name: Build 3D game bundle
+        run: npm run build
+
+      - name: Generate Windows game icon
+        run: node desktop/scripts/generate-icon.mjs
+
+      - name: Install desktop Electron packager
+        working-directory: desktop
+        run: npm install
+
+      - name: Package Windows NSIS Setup .exe
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:win
+
+      - name: Upload Setup .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TowerDefense-MilitaryVsZombies-Windows-Setup
+          path: desktop/dist-exe/*.exe
+
+      - name: Publish GitHub Release with Setup .exe
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Tower Defense Military vs Zombies v1.0.${{ github.run_number }}
+          body: |
+            Автоматическая облачная сборка установщика Windows (Setup .exe) с ярлыком на Рабочий стол.
+            Скачайте прикреплённый `.exe` файл ниже и запустите установку на Windows 10/11.
+          files: desktop/dist-exe/*.exe
